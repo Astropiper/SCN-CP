@@ -1,0 +1,37 @@
+{
+  "cub": {
+    "images": 11788,
+    "classes": 200,
+    "index_sha256": "2903caa1f5707ddf50a8ca68f5d6ad22c8e5f901b7e254d3163629edc1497343",
+    "dinov2-b14": "dff6432fd6e34a7af807ee3bc17f7c46820f9d6996fc5c96d95e8557bf7dc92c",
+    "dinov3-b16": "3ee2fa209b05b8b97b394ccc89d4c9b0f08d3ff41144a5874c71b34ff6631dfe"
+  },
+  "aircraft": {
+    "images": 10000,
+    "classes": 100,
+    "index_sha256": "12cb0fb97116eb67c22dfbda33cd12bfc60be69dc73784546e576b8e63c1483e",
+    "dinov2-b14": "a1706eac864a896d544e4c14024b3bb81c7873da12951c271e4308a8af5f2ad0",
+    "dinov3-b16": "2de8e04b0c9ca789de375725ad33a159e665688873616d29178b8f93e37388db"
+  },
+  "cars": {
+    "images": 16185,
+    "classes": 196,
+    "index_sha256": "bb1d827b16c4c85543f60a800f05abe235ff742a8e4759ed63262affea085a41",
+    "dinov2-b14": "244468e38107e8bbcc17996785626b3851e0978e13e14954f7048ab0867869af",
+    "dinov3-b16": "9367ed8dd1bcbe0862e5b60d3a527c2e6d7c443db1885d8bbb29885fae96dd3a"
+  },
+  "pets": {
+    "images": 7349,
+    "classes": 37,
+    "index_sha256": "d40723c6efca6740f8c345f27d46b67659c54dbf25bc5bb0049a83398d4aa8a2",
+    "dinov2-b14": "9a6ba3ab503eeb2c4d1359bc190c60f0558e29aca1e0c698a1a199cd8b30fc3e",
+    "dinov3-b16": "7f09c476408f7f824ded19633bf4255a5f9d64cda8a821dc77b0b885861aed92"
+  },
+  "flowers": {
+    "images": 8189,
+    "classes": 102,
+    "index_sha256": "fc5f0542b8efc48fe5559d6bcf03246a07168208b901bd3193e3477f559c9a5b",
+    "dinov2-b14": "03b487c2bb6f3d5fec340210b6e1d9940684ff5e95499abd692aa5152af7f719",
+    "dinov3-b16": "544aeda9b988adf5626927dd2128f4fce6bef1953bdc86eb96ad5d4bd9c897c3"
+  }
+}

@@ -20,6 +20,7 @@ def make_protocol(
     classes_per_stage: int,
     validation_fraction: float,
     seed: int,
+    validation: np.ndarray | None = None,
 ) -> IncrementalProtocol:
     """Subdivide the official training split and reveal classes in seeded order."""
     if labels.ndim != 1 or is_train.shape != labels.shape or is_train.dtype != np.bool_:
@@ -36,6 +37,17 @@ def make_protocol(
     if seed < 0:
         raise ValueError("Seed must be non-negative")
 
+    if validation is not None:
+        if (
+            validation.shape != labels.shape
+            or validation.dtype != np.bool_
+            or np.any(validation & ~is_train)
+            or not np.array_equal(np.unique(labels[validation]), classes)
+            or not np.array_equal(np.unique(labels[is_train & ~validation]), classes)
+        ):
+            raise ValueError(
+                "Official validation must be inside trainval and leave training rows per class"
+            )
     order_seed, split_seed = np.random.SeedSequence(seed).spawn(2)
     order = np.random.default_rng(order_seed).permutation(classes)
     class_to_column = np.argsort(order)
@@ -52,10 +64,16 @@ def make_protocol(
         indices = np.flatnonzero(is_train & (labels == label))
         if len(indices) == 0 or not np.any(~is_train & (labels == label)):
             raise ValueError(f"Class {label} must have both official train and test images")
+        if validation is not None:
+            validation_groups.append(indices[validation[indices]])
+            train_groups.append(indices[~validation[indices]])
+            continue
         shuffled = rng.permutation(indices)
         validation_count = 0
         if validation_fraction > 0 and len(indices) > 1:
-            validation_count = min(len(indices) - 1, max(1, round(len(indices) * validation_fraction)))
+            validation_count = min(
+                len(indices) - 1, max(1, round(len(indices) * validation_fraction))
+            )
         validation_groups.append(shuffled[:validation_count])
         train_groups.append(shuffled[validation_count:])
 

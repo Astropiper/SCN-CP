@@ -1,0 +1,13 @@
+{
+  "name": "dinov2-b14",
+  "source": "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth",
+  "repo": "facebookresearch/dinov2:b8931f7bf91576930313be2c6d6af376033b35f0",
+  "sha256": "0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73",
+  "path": "artifacts/dinov2_vitb14_pretrain.pth",
+  "input": 224,
+  "output": [
+    1,
+    257,
+    768
+  ]
+}

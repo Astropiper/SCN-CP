@@ -21,13 +21,13 @@ def simulate(response: Tensor, steps: int, cap: int | None = None) -> Tensor:
     potential = torch.zeros_like(current)
     events = []
     for _ in range(steps):
-        potential = .9 * potential + current
+        potential = 0.9 * potential + current
         if cap is None:
-            event = fire(potential - 1.)
+            event = fire(potential - 1.0)
         else:
             # A suppressed unit keeps its voltage and can win in a later step.
             values, indices = potential.topk(cap, dim=-1, sorted=False)
-            event = torch.zeros_like(potential).scatter(-1, indices, fire(values - 1.))
+            event = torch.zeros_like(potential).scatter(-1, indices, fire(values - 1.0))
         events.append(event)
         potential = potential - event.detach()
     return torch.stack(events)
@@ -38,8 +38,8 @@ def read_counts(events: Tensor, response: Tensor, limit: int) -> Tensor:
     counts = events.sum(0)
     if limit < response.shape[-1]:
         drive = response.detach()
-        rank = counts.detach() + .5 * drive / (1 + drive)
+        rank = counts.detach() + 0.5 * drive / (1 + drive)
         indices = rank.topk(limit, dim=-1, sorted=False).indices
         counts = torch.zeros_like(counts).scatter(-1, indices, counts.gather(-1, indices))
     # A completely silent image stays zero, with bounded backward gradients.
-    return counts / counts.norm(dim=-1, keepdim=True).clamp_min(1.)
+    return counts / counts.norm(dim=-1, keepdim=True).clamp_min(1.0)

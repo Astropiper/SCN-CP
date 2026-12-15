@@ -1,0 +1,19 @@
+{
+  "name": "dinov3-b16",
+  "source": "https://huggingface.co/timm/vit_base_patch16_dinov3.lvd1689m",
+  "revision": "c6a5fb7d12bbd3cf3b0079253141c3332aaed7da",
+  "sha256": "1f9ed8a2378d65e24bb710ba522ac9fa7be4e036d7aefb4384ce022833926332",
+  "path": "artifacts/dinov3-b16/model.safetensors",
+  "input": 256,
+  "raw": [
+    1,
+    261,
+    768
+  ],
+  "output": [
+    1,
+    257,
+    768
+  ],
+  "omitted_registers": 4
+}

@@ -39,7 +39,9 @@ class ReplayBuffer:
         return labels
 
     def update(
-        self, cache: "FeatureCache", new_indices: np.ndarray,
+        self,
+        cache: "FeatureCache",
+        new_indices: np.ndarray,
         read_new: Callable[[np.ndarray], torch.Tensor] | None = None,
     ) -> None:
         if len(new_indices) == 0:

@@ -1,0 +1,4 @@
+# CPython 3.12. Install the CUDA wheel for torch first (see README).
+torch==2.13.0
+numpy==2.5.4
+Pillow==12.3.0

@@ -43,16 +43,22 @@ def evaluate(
         "accuracy": _accuracy(correct, counts),
         "old_accuracy": _accuracy(correct[:first_new_column], counts[:first_new_column]),
         "new_accuracy": _accuracy(correct[first_new_column:], counts[first_new_column:]),
-        "class_accuracy": [float(hit / total) if total else None for hit, total in zip(correct, counts)],
+        "class_accuracy": [
+            float(hit / total) if total else None for hit, total in zip(correct, counts)
+        ],
     }
 
 
-def _hard_pairs(cache: FeatureCache, indices: np.ndarray, batch_size: int, pair_count: int, feature="cls"):
+def _hard_pairs(
+    cache: FeatureCache, indices: np.ndarray, batch_size: int, pair_count: int, feature="cls"
+):
     num_classes = len(cache.class_names)
     sums = np.zeros((num_classes, cache.feature_dim), dtype=np.float64)
     for rows in _batches(indices, batch_size):
         tokens = cache.read(rows)
-        descriptors = tokens[:, 1:].float().mean(dim=1) if feature == "patch-mean" else tokens[:, 0].float()
+        descriptors = (
+            tokens[:, 1:].float().mean(dim=1) if feature == "patch-mean" else tokens[:, 0].float()
+        )
         np.add.at(sums, cache.labels[rows], normalize(descriptors, dim=1).numpy())
 
     norms = np.linalg.norm(sums, axis=1)
@@ -79,7 +85,9 @@ def evaluate_separation(
     """Measure hard pairs selected once from frozen validation features."""
     if pair_count == 0 or len(validation_indices) == 0:
         return {"pair_count": 0}
-    left, right, baseline_similarities = _hard_pairs(cache, validation_indices, batch_size, pair_count, pair_feature)
+    left, right, baseline_similarities = _hard_pairs(
+        cache, validation_indices, batch_size, pair_count, pair_feature
+    )
     if len(left) == 0:
         return {"pair_count": 0}
 
@@ -90,8 +98,14 @@ def evaluate_separation(
     counts = np.bincount(labels, minlength=num_classes)
     confusion = np.zeros((num_classes, num_classes), dtype=np.int64)
     squared_norms = np.zeros(num_classes, dtype=np.float64)
-    sums = np.zeros((num_classes, model.dg_projection.out_features), dtype=np.float64)
-    supports = np.zeros_like(sums) if model.active_units < sums.shape[1] else None
+    width = (
+        model.metric_width if hasattr(model, "metric_width") else model.dg_projection.out_features
+    )
+    sums = np.zeros((num_classes, width), dtype=np.float64)
+    dynamic = getattr(model, "dynamic_k", False) or getattr(model, "circuit", None) is not None
+    supports = np.zeros_like(sums) if dynamic or model.active_units < sums.shape[1] else None
+    support_scale = 1 if dynamic else model.active_units
+    nonempty = np.zeros(num_classes, dtype=np.int64)
     selected = np.unique(np.concatenate((left, right)))
     rows_to_read = evaluation_indices[np.isin(labels, selected)]
     score_blocks = []
@@ -105,7 +119,12 @@ def evaluate_separation(
         predictions = column_to_class[scores.argmax(axis=1)]
         np.add.at(sums, batch_labels, codes)
         if supports is not None:
-            np.add.at(supports, batch_labels, codes > 0)
+            mask = codes > 0
+            if dynamic:
+                size = mask.sum(axis=1)
+                np.add.at(nonempty, batch_labels, size > 0)
+                mask = mask / np.sqrt(np.maximum(size[:, None], 1))
+            np.add.at(supports, batch_labels, mask)
         np.add.at(squared_norms, batch_labels, np.einsum("ij,ij->i", codes, codes))
         np.add.at(confusion, (batch_labels, predictions), 1)
 
@@ -132,18 +151,24 @@ def evaluate_separation(
         extra = {"pairwise_auc": float((differences > 0).mean() + 0.5 * (differences == 0).mean())}
         if supports is not None:
             extra["between_support_overlap"] = float(
-                supports[a] @ supports[b] / (counts[a] * counts[b] * model.active_units)
+                supports[a] @ supports[b] / (counts[a] * counts[b] * support_scale)
             )
-        pairs.append({
-            **extra,
-            "class_ids": [int(a), int(b)],
-            "class_names": [cache.class_names[a], cache.class_names[b]],
-            f"validation_{pair_feature.replace('-', '_')}_cosine": float(baseline),
-            "between_class_cosine": float((sums[a] @ sums[b]) / (counts[a] * counts[b])),
-            "cross_species_confusion_rate": float((confusion[a, b] + confusion[b, a]) / (counts[a] + counts[b])),
-            "pairwise_error_rate": float((predicts_a != true_a).mean()),
-            "mean_pairwise_logit_margin": float(np.where(true_a, score_difference, -score_difference).mean()),
-        })
+        pairs.append(
+            {
+                **extra,
+                "class_ids": [int(a), int(b)],
+                "class_names": [cache.class_names[a], cache.class_names[b]],
+                f"validation_{pair_feature.replace('-', '_')}_cosine": float(baseline),
+                "between_class_cosine": float((sums[a] @ sums[b]) / (counts[a] * counts[b])),
+                "cross_species_confusion_rate": float(
+                    (confusion[a, b] + confusion[b, a]) / (counts[a] + counts[b])
+                ),
+                "pairwise_error_rate": float((predicts_a != true_a).mean()),
+                "mean_pairwise_logit_margin": float(
+                    np.where(true_a, score_difference, -score_difference).mean()
+                ),
+            }
+        )
 
     if not pairs:
         return {"pair_count": 0}
@@ -153,12 +178,18 @@ def evaluate_separation(
     if supports is not None:
         # For each unit used by m images there are m*(m-1) ordered distinct-image pairs.
         uses = supports[sufficient]
-        overlaps = (uses * (uses - 1)).sum(axis=1) / (
-            counts[sufficient] * (counts[sufficient] - 1) * model.active_units
+        # For variable k, use cosine between binary masks and subtract self-pairs.
+        numerator = (
+            (uses**2).sum(axis=1) - nonempty[sufficient]
+            if dynamic
+            else (uses * (uses - 1)).sum(axis=1)
         )
+        overlaps = numerator / (counts[sufficient] * (counts[sufficient] - 1) * support_scale)
         support_stats = {
             "within_support_overlap": float(overlaps.mean()) if len(overlaps) else None,
-            "between_support_overlap": float(np.mean([p["between_support_overlap"] for p in pairs])),
+            "between_support_overlap": float(
+                np.mean([p["between_support_overlap"] for p in pairs])
+            ),
         }
     return {
         **support_stats,
@@ -168,8 +199,12 @@ def evaluate_separation(
         "within_class_cosine": within_mean,
         "between_class_cosine": between_mean,
         "cosine_gap": within_mean - between_mean if within_mean is not None else None,
-        "cross_species_confusion_rate": float(np.mean([pair["cross_species_confusion_rate"] for pair in pairs])),
+        "cross_species_confusion_rate": float(
+            np.mean([pair["cross_species_confusion_rate"] for pair in pairs])
+        ),
         "pairwise_error_rate": float(np.mean([pair["pairwise_error_rate"] for pair in pairs])),
-        "mean_pairwise_logit_margin": float(np.mean([pair["mean_pairwise_logit_margin"] for pair in pairs])),
+        "mean_pairwise_logit_margin": float(
+            np.mean([pair["mean_pairwise_logit_margin"] for pair in pairs])
+        ),
         "pairs": pairs,
     }
