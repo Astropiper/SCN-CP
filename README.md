@@ -1,3 +1,7 @@
+# 第24组
+
+成员：金鹏、魏昕原、林尔亮、张欣然
+
 # DP-DG · Dual-Path Dentate Gyrus
 
 [研究导读与实验结果](agent.md) · [实验清单](config/matrix.csv) · [单 DG 与 DP-DG 逐种子参考结果](config/reference.csv)
